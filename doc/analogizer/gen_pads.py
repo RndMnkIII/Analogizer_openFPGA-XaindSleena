@@ -56,7 +56,15 @@ def callout(cx, cy, tx, ty, label):
             + text(cx, cy + 5, label, 15))
 
 
+# drawings whose controller needs the Analogizer A/B switch in B; all the others use A
+SWITCH_B = {"pad_psx", "pad_sms", "pad_md3", "pad_md6", "gun_phaser", "gun_guncon"}
+
+
 def save(name, body, calls, title):
+    pos = "B" if name in SWITCH_B else "A"
+    body += (rect(14, 14, 138, 32, "#b45309" if pos == "B" else "#1d4ed8", 8)
+             + text(83, 35, f"A/B switch: {pos}", 15))
+    title += f" (A/B switch {pos})"
     lines = "".join(l for l, _ in calls)
     chips = "".join(c for _, c in calls)
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
@@ -312,19 +320,35 @@ def md6():
 
 # ------------------------------------------------------------------ light guns
 def phaser():
-    b = path("M150,152 H206 L214,138 H232 L238,152 H500 L560,166 L572,214 L548,232 L602,372 "
-             "C606,392 598,400 582,402 L520,408 C506,408 498,402 494,388 L458,270 H330 L306,236 "
-             "H196 L150,216 Z", "#1b1b1f", "#000", 2)
-    b += rect(150, 158, 44, 52, "#2c2c33", 4) + circle(158, 184, 9, "#05050a", "#6b6b74", 2)
-    b += rect(256, 164, 196, 18, "#303037", 4)
-    for x in range(268, 440, 22):
-        b += rect(x, 188, 10, 28, "#303037", 3)
-    b += path("M370,270 C368,322 404,334 470,310", "none", "#1b1b1f", 12)            # trigger guard
-    b += path("M430,270 C428,290 416,304 402,308 C420,314 444,300 448,270 Z", "#55555e")
-    b += path("M502,262 L546,252 L578,372 L530,382 Z", "#2c2c33")
+    ink, detail = "#19191d", "#35353d"
+    b = path("M566,414 C600,446 660,452 722,428", "none", "#19191d", 9)                 # cable
+    b += path("M186,150 L198,128 H216 L222,150 H236 V136 H470 V150 H512 V132 H546 L556,150 "
+              "H590 L624,176 L618,214 L588,232 L606,252 L596,262 L640,372 L652,376 V404 "
+              "L640,414 H532 L520,404 V388 L530,384 L488,268 H330 L312,284 H214 L196,246 "
+              "H142 V156 H186 Z", ink, "#000", 2)
+    b += rect(136, 164, 30, 74, detail, 4) + rect(136, 182, 12, 36, "#06060a", 3)       # muzzle
+    for x in range(246, 462, 24):
+        b += rect(x, 141, 12, 6, detail, 1)                                             # sight rib
+    b += f'<line x1="170" y1="168" x2="440" y2="168" stroke="{detail}" stroke-width="5"/>'
+    for y in (184, 196, 208):                                                           # ribbed side
+        b += rect(248, y, 150, 6, detail, 3)
+    b += rect(176, 190, 56, 46, detail, 6)
+    b += rect(446, 176, 96, 30, "#b3121f", 7, "#55555e", 2) + rect(456, 181, 52, 6, "#ef6a72", 3)  # red window
+    b += rect(262, 228, 118, 10, "#e8b923", 2)                                          # yellow lettering
+    b += rect(214, 252, 92, 20, detail, 4)
+    b += circle(424, 240, 17, detail, "#4a4a54", 2) + circle(424, 240, 6, ink)
+    b += path("M338,268 L350,332 L372,346 H486 L508,326 L498,300 L486,306 L478,326 H378 L368,318 "
+              "L360,268 Z", ink, "#000", 1.5)                                           # trigger guard
+    b += path("M430,268 C428,290 414,304 398,308 C420,318 450,300 454,268 Z", "#5a5a64")
+    b += path("M512,268 L576,262 L622,374 L546,384 Z", detail)                          # textured grip
+    for i in range(7):
+        y = 280 + i * 14
+        b += (f'<line x1="{517 + i * 4.9:.0f}" y1="{y + 6}" x2="{579 + i * 5.5:.0f}" y2="{y - 2}" '
+              f'stroke="{ink}" stroke-width="4"/>')
+    b += f'<line x1="532" y1="394" x2="646" y2="394" stroke="{detail}" stroke-width="4"/>'
     save("gun_phaser", b, [
-        callout(150, 84, 158, 184, "Light sensor → aim"),
-        callout(266, 402, 420, 298, "Trigger → B (button 1)"),
+        callout(176, 84, 142, 200, "Light sensor → aim"),
+        callout(262, 410, 424, 298, "Trigger → B (button 1)"),
     ], "Light Phaser-style light gun: controls")
 
 
