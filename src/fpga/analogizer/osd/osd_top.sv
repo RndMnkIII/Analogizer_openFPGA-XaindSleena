@@ -174,7 +174,9 @@ module osd_top #(
                                     state    <= INIT_NEXT;
                                 end
                                 3'd1: begin
-                                    str_index     <= {1'b0,snac_game_cont_type} + 6'd16; //see string_to_ram_writer
+                                    // type + 16, except N64 (0x15): 0x15 + 16 falls on the video mode strings
+                                    str_index     <= (snac_game_cont_type == 5'h15) ? 6'd40
+                                                     : {1'b0,snac_game_cont_type} + 6'd16; //see string_to_ram_writer
                                     str_base_addr <= SNAC_DEV_POS;
                                     data_info_idx <= data_info_idx + 1;
                                     start_str     <= 1;

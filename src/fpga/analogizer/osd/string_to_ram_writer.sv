@@ -20,9 +20,9 @@ module string_to_ram_writer (
 
     state_t state;
 
-    localparam int STRING_MEM_SIZE = 423;
+    localparam int STRING_MEM_SIZE = 434;
     logic [7:0] string_data [0:STRING_MEM_SIZE-1];
-    logic [8:0] string_offsets [0:39];
+    logic [8:0] string_offsets [0:40];
 
     // Datos de las cadenas
     initial begin
@@ -453,6 +453,18 @@ module string_to_ram_writer (
         string_data[420] = "n";
         string_data[421] = "e";
         string_data[422] = 8'h00;
+        // "N64 Joybus"
+        string_data[423] = "N";
+        string_data[424] = "6";
+        string_data[425] = "4";
+        string_data[426] = " ";
+        string_data[427] = "J";
+        string_data[428] = "o";
+        string_data[429] = "y";
+        string_data[430] = "b";
+        string_data[431] = "u";
+        string_data[432] = "s";
+        string_data[433] = 8'h00;
     end
 
     // Offsets de inicio de cada cadena
@@ -489,14 +501,15 @@ module string_to_ram_writer (
         string_offsets[29] = 382;    // "PS/2 K+SNES1P"  (GC_PS2_SNES)
         string_offsets[30] = 396;    // "PS/2 K+DB15 2P" (GC_PS2_DB15)
         string_offsets[31] = 411;    // "PS/2 K+None"    (GC_PS2_NONE)
-        string_offsets[32] = 337;    
+        string_offsets[32] = 315;    // "PSX Digital"
         string_offsets[33] = 315;    // "PSX Digital"
-        string_offsets[34] = 337;    
+        string_offsets[34] = 327;    // "PSX Analog"
         string_offsets[35] = 327;    // "PSX Analog"
         string_offsets[36] = 349;    // "57Hz"
         string_offsets[37] = 354;    // "60Hz"
         string_offsets[38] = 359;    // "57Hz"
         string_offsets[39] = 364;    // "60Hz"
+        string_offsets[40] = 423;    // "N64 Joybus"  (GC_N64, type 0x15: see osd_top)
     end
 
     logic [7:0] current_char;

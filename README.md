@@ -80,12 +80,19 @@ The core can output RGBS, RGsB, YPbPr, Y/C and SVGA scandoubler (50% scanlines) 
 |  PSX DS/DS2 Digital DPAD                         | B                            |  ✅    |
 |  PSX DS/DS2 Analog  DPAD                         | B                            |  ✅    |
 |  PSX DS/DS2 Analog  DPAD                         | B                            |  ✅    |
+|  N64                                             | A                            |  🧪    |
 | *PS/2 Keyboard & Mouse + NES One Player          | A                            |  ✅    |
 | *PS/2 Keyboard & Mouse + SNES One Player         | A                            |  ✅    |
 | *PS/2 Keyboard & Mouse + DB15 Two Players        | A                            |  ✅    |
 |  PS/2 Keyboard & Mouse + No SNAC game controller | A                            |  ✅    |
 
 *With these modes you can used at the same time the keyboard and the enabled SNAC game controller.
+
+N64 needs the N64 SNAC board (two pads in this core) and has not been tested yet with real controllers.
+Controller drawings and button mapping: [Analogizer.md](Analogizer.md).
+
+The controller type and the video output are set with **Analogizer Toolbox** (Pocket core) or with
+[**Analogizer Configurator**](https://github.com/RndMnkIII/AnalogizerConfigurator) (desktop, release 0.8 or later for N64).
 
 For PS/2 Keyboard the following keys are used:
 
@@ -109,9 +116,9 @@ For PS/2 Keyboard the following keys are used:
 | Start2            | 2           |
 | Pause             | P           |
 
-When Enabled in Pupdate or Analogizer Configurator (use latest versions).
+When Enabled in Pupdate, Analogizer Configurator or Analogizer Toolbox (use latest versions).
 
-The Analogizer interface allow to mix game inputs from compatible SNAC gamepads supported by Analogizer (DB15 Neogeo, NES, SNES, PCEngine, PSX) with Analogue Pocket built-in controls or from Dock USB or wireless supported controllers (Analogue support).
+The Analogizer interface allow to mix game inputs from compatible SNAC gamepads supported by Analogizer (DB15 Neogeo, NES, SNES, PCEngine, PSX, N64) with Analogue Pocket built-in controls or from Dock USB or wireless supported controllers (Analogue support).
 
 All Analogizer adapter versions (v1, v2 and v3) has a side slide switch labeled as 'A B' that must be configured based on the used SNAC game controller.
 For example for use it with PSX Dual Shock or Dual Shock 2 native gamepad you must position the switch lever on the B side position. For the remaining
