@@ -8,6 +8,8 @@
 // * 1.3 [11/02/2025] Added Bridge interface to directly access to the Analogizer settings, now returns the settings. Added NES SNAC Zapper support.
 // * 1.4 [20/08/2026] Added PS/2 Keyboard and Mouse support (hook) + NES/SNES/DB15 SNAC game adapter. Needs custom SNAC adapter. Analogizer global enable/disable is read from configuration file.
 
+//               N64 pads (type 5'h15): up to four on the Joybus, polled one at a time (analogizer_n64.sv).
+
 // *** Analogizer R.1 adapter ***
 //SNAC mappings:
 //USB 3 Type A connector   ______________________________________________________________________________________                             
@@ -73,7 +75,7 @@
 `default_nettype none
 `timescale 1ns / 1ps
 
-module openFPGA_Pocket_Analogizer_SNAC #(parameter MASTER_CLK_FREQ=50_000_000)
+module openFPGA_Pocket_Analogizer_SNAC #(parameter MASTER_CLK_FREQ=50_000_000, parameter N64_PADS=2)
 (
     input wire i_clk, //Core Master Freq.
     input wire i_rst, //Core general reset
@@ -219,6 +221,30 @@ module openFPGA_Pocket_Analogizer_SNAC #(parameter MASTER_CLK_FREQ=50_000_000)
     localparam GC_PSX_ANALOG      = 5'h12; //16 PSX 125KHz
     localparam GC_PSX_ANALOG_FAST = 5'h13; //17 PSX 250KHz
 
+    localparam GC_N64             = 5'h15; //21 N64 pads (Joybus; 5'h14 is JVS in the Analogizer Configurator), up to 4: pin30, pin31, bank0[4], bank0[7]. N64 SNAC board on adapter configuration A.
+
+    //N64 pads (Joybus), one at a time. It owns pin30, pin31 and bank0 while this type is chosen.
+    wire        n64_sel = (game_cont_type == GC_N64);
+    wire        n64_p30_dir, n64_p31_dir, n64_bk0_dir;
+    wire  [7:4] n64_bk0_out;
+    wire  [3:0] n64_present;
+    wire [63:0] n64_key, n64_joy;
+    // Xain'd Sleena runs i_clk at 48 MHz (57 Hz video) or 50.135 MHz (60 Hz video):
+    // time the Joybus for the middle, so that it is within 2.2 % in both.
+    analogizer_n64 #(.CLK_HZ(MASTER_CLK_FREQ + MASTER_CLK_FREQ / 45), .N_PADS(N64_PADS)) n64
+    (
+        .i_clk(i_clk),
+        .i_ena(n64_sel),
+        .i_si({CART_BK0_IN[7], CART_BK0_IN[4], CART_PIN31_IN, CART_PIN30_IN}),
+        .o_pin30_dir(n64_p30_dir),
+        .o_pin31_dir(n64_p31_dir),
+        .o_bk0_dir(n64_bk0_dir),
+        .o_bk0_out(n64_bk0_out),
+        .o_present(n64_present),
+        .o_key(n64_key),
+        .o_joy(n64_joy)
+    );
+
     //Configuration:
     localparam CONF_A = 1'b0;
     localparam CONF_B = 1'b1;
@@ -357,6 +383,15 @@ module openFPGA_Pocket_Analogizer_SNAC #(parameter MASTER_CLK_FREQ=50_000_000)
                 CART_PIN31_OUT                 <= SNAC_IO6_B;
             end
         endcase
+        //N64 pads: the Joybus owns pin30, pin31 and bank0 (a line is pulled low or let go; nobody drives a 1)
+        if (n64_sel) begin
+            CART_BK0_DIR   <= n64_bk0_dir;
+            CART_BK0_OUT   <= n64_bk0_out;
+            CART_PIN30_DIR <= n64_p30_dir;
+            CART_PIN30_OUT <= 1'b0;
+            CART_PIN31_DIR <= n64_p31_dir;
+            CART_PIN31_OUT <= 1'b0;
+        end
     end
                                                
     wire stb_clk ;
@@ -533,6 +568,16 @@ pcengine_game_controller_multitap #(.MASTER_CLK_FREQ(MASTER_CLK_FREQ)) pcegmutit
             p3_btn_state = pce_multitap_p3; 
             p4_btn_state = pce_multitap_p4;
         end
+        GC_N64: begin
+            SNAC_OUT1 = 1'b0;
+            SNAC_OUT2 = 1'b0;
+            p1_btn_state = n64_key[15:0];
+            p1_joy_state = {16'h8080, n64_joy[15:0]};
+            p2_btn_state = n64_key[31:16];
+            p2_joy_state = {16'h8080, n64_joy[31:16]};
+            p3_btn_state = n64_key[47:32];
+            p4_btn_state = n64_key[63:48];
+        end
         GC_PSX, GC_PSX_ANALOG, GC_PSX_FAST, GC_PSX_ANALOG_FAST: begin
             SNAC_OUT1 = PSX_SNAC_OUT1;
             SNAC_OUT2 = PSX_SNAC_OUT2;
@@ -595,7 +640,7 @@ pcengine_game_controller_multitap #(.MASTER_CLK_FREQ(MASTER_CLK_FREQ)) pcegmutit
         .debounce_counter_size (PS2_DEBOUNCE_SIZE)
     ) ps2_kbd_snac (
         .clk          (i_clk),
-        .ps2_clk      (CART_PIN30_IN),   // KCLK
+        .ps2_clk      (n64_sel ? 1'b1 : CART_PIN30_IN),   // KCLK
         .ps2_data     (CART_BK0_IN[7]),  // KDAT
         .ps2_code_new (kbd_code_new_i),
         .ps2_code     (o_ps2_code)
