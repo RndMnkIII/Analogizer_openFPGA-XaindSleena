@@ -79,6 +79,55 @@ both move. These cores poll two pads. **Not tested yet with real controllers in 
 B1 and B2 are button 1 and button 2 of each player. The keyboard cannot be used together with
 N64 or PlayStation pads: it has its own controller types (0x0C to 0x0F).
 
+## SEGA pads and light guns (in other cores)
+
+This core does not read these natively. They work in the cores below, and the drawings show
+the Pocket control each button gives **in that core**.
+
+| Controller | Core | SNAC adapter | A/B switch | How to enable it |
+| :--------- | :--- | :----------- | :--------: | :--------------- |
+| Master System pad | [openfpga-SMS](https://github.com/RndMnkIII/openfpga-SMS) (SMS, Game Gear, SG-1000) | DB9 | B | Core menu `SEGA SNAC` > `SMS/Light Phaser SNAC` |
+| Mega Drive 3 and 6-button pads | [openfpga-SMS](https://github.com/RndMnkIII/openfpga-SMS) | DB9 + Genesis harness | B | Core menu `SEGA SNAC` > `Genesis SNAC` |
+| Light Phaser | [openfpga-SMS](https://github.com/RndMnkIII/openfpga-SMS) | DB9 | B | Core menu `SEGA SNAC` > `SMS/Light Phaser SNAC` |
+| NES Zapper | [openfpga-NES-Analogizer](https://github.com/RndMnkIII/openfpga-NES-Analogizer) | NES | A | `analogizer.bin`: NES, `SNAC P1,P2 -> Pocket P1,P2`. Core menu `Use Zapper` > `SNAC Zapper` |
+| G-Con 45 | [openfpga-PlayStation](https://github.com/GuardianSoul/openfpga-PlayStation/releases/tag/v0.6.2) 0.6.2 | PSX + sync cable | B | Core menu `Analogizer: Controllers` |
+
+A Mega Drive pad can still be used in this core as a DB15 pad through a Genesis to Neo Geo
+adapter (the DB15 adapter must supply 5 V on its power pin). Which button gives which depends
+on that adapter: check it with the controller test of Analogizer Toolbox.
+
+### Master System pad
+
+<img src="doc/analogizer/pad_sms.svg" width="640" alt="Master System pad mapping">
+
+### Mega Drive / Genesis, 3 buttons
+
+<img src="doc/analogizer/pad_md3.svg" width="640" alt="Mega Drive 3-button pad mapping">
+
+### Mega Drive / Genesis, 6 buttons
+
+<img src="doc/analogizer/pad_md6.svg" width="640" alt="Mega Drive 6-button pad mapping">
+
+### Light Phaser
+
+<img src="doc/analogizer/gun_phaser.svg" width="640" alt="Light Phaser controls">
+
+### NES Zapper
+
+<img src="doc/analogizer/gun_zapper.svg" width="640" alt="NES Zapper controls">
+
+Plug it into the second port of a two-port NES SNAC adapter, or into the only port of a
+one-port adapter.
+
+### G-Con 45
+
+<img src="doc/analogizer/gun_guncon.svg" width="640" alt="G-Con 45 controls">
+
+The game reads the gun directly. It also needs the sync cable from the Pocket link port: the
+core sends CSYNC on the SO pin while it detects the gun.
+
+Light guns need a CRT fed by the Analogizer at 15 kHz: they do not work on LCD screens or with the 31 kHz (scandoubler) output.
+
 ## What each Pocket control does in the game
 
 | Pocket control | Xain'd Sleena |

@@ -244,6 +244,129 @@ def n64():
     ], "Nintendo 64-style pad: button mapping")
 
 
+# ------------------------------------------------------------------ SEGA pads
+def sms():
+    b = rect(178, 148, 444, 188, "#17171a", 16, "#000", 2)
+    b += rect(192, 162, 416, 160, "none", 8, "#c4282d", 3)
+    b += rect(216, 182, 120, 120, "#0c0c0e", 14, "#3b3b42", 2)                    # square D-pad
+    b += cross(276, 242, 48, 34, "#26262b", "#4a4a53") + circle(276, 242, 13, "#0c0c0e", "#4a4a53", 2)
+    for x, lab, sub in ((462, "1", "START"), (546, "2", "")):
+        b += rect(x - 34, 208, 68, 68, "#232328", 8) + button(x, 242, 25, "#0e0e10", stroke="#6b6b74")
+        b += text(x - (20 if sub else 0), 304, lab, 18, "#e8434a")
+        if sub:
+            b += text(x + 14, 303, sub, 12, "#e8434a")
+    save("pad_sms", b, [
+        callout(90, 242, 230, 242, "D-pad"),
+        callout(420, 398, 462, 256, "1 → B"),
+        callout(592, 398, 546, 256, "2 → A"),
+        callout(400, 74, 504, 226, "1 + 2 held 0.5 s → START (pause)"),
+    ], "Master System-style pad: button mapping")
+
+
+def _md_body(d):
+    return path(d, "#18181b", "#000", 2)
+
+
+def md3():
+    b = _md_body("M262,150 C330,132 470,132 538,150 C606,164 652,214 650,286 C648,352 612,386 576,378 "
+                 "C536,370 522,318 468,306 C430,298 370,298 332,306 C278,318 264,370 224,378 "
+                 "C188,386 152,352 150,286 C148,214 194,164 262,150 Z")
+    b += circle(262, 238, 66, "#222227", "#3d3d45", 2) + circle(262, 238, 54, "#101013")
+    b += cross(262, 238, 45, 30, "#2e2e35", "#55555f") + circle(262, 238, 9, "#101013")
+    b += pill(486, 188, 42, 15, "#8f9098", -18) + text(486, 170, "START", 11, "#d0d1d6")
+    for x, y, lab in ((470, 270, "A"), (526, 250, "B"), (580, 224, "C")):
+        b += button(x, y, 24, "#2b2b31", lab, stroke="#8f9098")
+    save("pad_md3", b, [
+        callout(90, 238, 220, 238, "D-pad"),
+        callout(410, 72, 482, 188, "START → START"),
+        callout(420, 414, 468, 288, "A → B"),
+        callout(560, 414, 528, 268, "B → B"),
+        callout(712, 224, 598, 224, "C → A"),
+    ], "Mega Drive 3-button-style pad: button mapping")
+
+
+def md6():
+    b = rect(478, 134, 92, 30, "#6c6e75", 11)                                      # MODE shoulder
+    b += _md_body("M278,152 C340,136 460,136 522,152 C586,166 634,214 632,276 C630,338 596,366 562,360 "
+                  "C524,352 506,316 456,308 C420,302 380,302 344,308 C294,316 276,352 238,360 "
+                  "C204,366 170,338 168,276 C166,214 214,166 278,152 Z")
+    b += circle(270, 236, 62, "#222227", "#3d3d45", 2) + circle(270, 236, 50, "#101013")
+    b += cross(270, 236, 42, 28, "#2e2e35", "#55555f") + circle(270, 236, 8, "#101013")
+    b += pill(398, 216, 40, 14, "#8f9098", -18) + text(398, 199, "START", 11, "#d0d1d6")
+    for x, y, lab in ((462, 228, "X"), (504, 208, "Y"), (548, 196, "Z")):
+        b += button(x, y, 15, "#5a5b63", lab, stroke="#a4a4ae")
+    for x, y, lab in ((478, 278, "A"), (528, 260, "B"), (578, 244, "C")):
+        b += button(x, y, 22, "#2b2b31", lab, stroke="#8f9098")
+    save("pad_md6", b, [
+        callout(90, 236, 230, 236, "D-pad"),
+        callout(236, 84, 396, 216, "START → START"),
+        callout(668, 90, 546, 141, "MODE: not used"),
+        callout(400, 98, 455, 220, "X: not used"),
+        callout(510, 54, 504, 197, "Y → B"),
+        callout(706, 160, 558, 189, "Z → A"),
+        callout(388, 414, 474, 295, "A → B"),
+        callout(512, 414, 528, 280, "B → B"),
+        callout(712, 262, 596, 250, "C → A"),
+    ], "Mega Drive 6-button-style pad: button mapping")
+
+
+# ------------------------------------------------------------------ light guns
+def phaser():
+    b = path("M150,152 H206 L214,138 H232 L238,152 H500 L560,166 L572,214 L548,232 L602,372 "
+             "C606,392 598,400 582,402 L520,408 C506,408 498,402 494,388 L458,270 H330 L306,236 "
+             "H196 L150,216 Z", "#1b1b1f", "#000", 2)
+    b += rect(150, 158, 44, 52, "#2c2c33", 4) + circle(158, 184, 9, "#05050a", "#6b6b74", 2)
+    b += rect(256, 164, 196, 18, "#303037", 4)
+    for x in range(268, 440, 22):
+        b += rect(x, 188, 10, 28, "#303037", 3)
+    b += path("M370,270 C368,322 404,334 470,310", "none", "#1b1b1f", 12)            # trigger guard
+    b += path("M430,270 C428,290 416,304 402,308 C420,314 444,300 448,270 Z", "#55555e")
+    b += path("M502,262 L546,252 L578,372 L530,382 Z", "#2c2c33")
+    save("gun_phaser", b, [
+        callout(150, 84, 158, 184, "Light sensor → aim"),
+        callout(266, 402, 420, 298, "Trigger → B (button 1)"),
+    ], "Light Phaser-style light gun: controls")
+
+
+def zapper():
+    b = path("M112,172 H152 V160 H172 V172 H430 V232 H172 V244 H112 Z", "#5d5f66", "#3a3b40", 2)   # barrel
+    b += rect(112, 184, 12, 36, "#14151a", 3)
+    b += path("M300,150 H566 L596,172 L596,226 L560,246 H300 Z", "#c9cac6", "#85877f", 2)
+    b += rect(318, 134, 40, 16, "#5d5f66", 3) + rect(540, 134, 24, 16, "#5d5f66", 3)           # sights
+    for x in range(452, 540, 18):
+        b += rect(x, 168, 8, 56, "#8b8d88", 3)
+    b += path("M492,246 H568 L628,378 C634,394 626,402 612,404 L560,410 C546,410 538,404 534,390 Z",
+              "#5d5f66", "#3a3b40", 2)
+    b += path("M372,246 C370,306 420,318 504,294", "none", "#85877f", 12)
+    b += path("M446,246 C444,270 430,282 416,286 C436,294 464,280 470,246 Z", "#e2582b", "#9b3412", 1.5)
+    save("gun_zapper", b, [
+        callout(150, 98, 118, 202, "Light sensor"),
+        callout(300, 396, 438, 274, "Trigger"),
+    ], "NES-style light gun: controls")
+
+
+def guncon():
+    b = path("M138,142 H560 L604,160 L612,196 L590,226 H318 V214 H138 Z", "#b7b4ae", "#77746d", 2)  # slide
+    b += path("M150,214 H318 V226 H372 V272 H340 V286 H166 L150,268 Z", "#a9a6a0", "#77746d", 2)
+    b += rect(128, 156, 14, 44, "#2a2b30", 3)
+    b += f'<line x1="150" y1="176" x2="470" y2="176" stroke="#8a877f" stroke-width="3"/>'
+    for x in range(492, 556, 10):
+        b += f'<line x1="{x}" y1="148" x2="{x + 6}" y2="172" stroke="#8a877f" stroke-width="3"/>'
+    for x in (190, 214, 238):
+        b += rect(x, 258, 10, 28, "#8a877f", 2)
+    b += circle(214, 240, 17, "#cf2a2f", "#7d1418", 2)                                  # A (left side)
+    b += path("M492,226 H574 L648,378 C654,394 646,402 632,404 L572,410 C558,410 550,404 546,390 Z",
+              "#b7b4ae", "#77746d", 2)
+    b += path("M372,262 C366,316 420,328 506,304", "none", "#a9a6a0", 14)
+    b += path("M372,226 H492 L500,252 H372 Z", "#a9a6a0")
+    b += path("M444,252 C442,274 430,288 414,292 C434,302 468,288 472,252 Z", "#1c1d21")
+    save("gun_guncon", b, [
+        callout(148, 84, 134, 178, "Light sensor"),
+        callout(190, 386, 210, 247, "A: left side.  B: right side"),
+        callout(440, 430, 448, 290, "Trigger"),
+    ], "G-Con-style light gun: controls")
+
+
 # ------------------------------------------------------------------ keyboard
 def keyboard():
     P1, P2, SYS = "#2563eb", "#d97706", "#15803d"
@@ -283,5 +406,6 @@ def keyboard():
 
 
 if __name__ == "__main__":
-    for draw in (db15, nes, snes, pce2, pce6, psx, n64, keyboard):
+    for draw in (db15, nes, snes, pce2, pce6, psx, n64, keyboard,
+                 sms, md3, md6, phaser, zapper, guncon):
         draw()
