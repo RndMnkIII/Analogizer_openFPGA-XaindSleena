@@ -36,7 +36,7 @@
 //   [0] up    [1] down  [2] left  [3] right  [4] A  [5] B  [6] X  [7] Y
 //   [8] L1    [9] R1    [10] L2   [11] R2    [12] L3 [13] R3 [14] select [15] start
 // N64 -> Pocket: D-pad or stick (beyond +-STICK_TH, the stick's range is about +-80) -> directions;
-//   A -> A, B -> B, C-Up -> X, C-Left -> Y, C-Down -> L2, C-Right -> R2, L -> L1, R -> R1,
+//   A -> A, B -> B, C-Left -> X, C-Up -> Y, C-Down -> L2, C-Right -> R2, L -> L1, R -> R1,
 //   Z -> select (coin in the arcade cores), Start -> start. The pad's reset flag (L+R+Start) is dropped.
 // o_joy is the stick for a core that wants it analogue: 16 bits a port {Y, X}, unsigned, centre
 // about 0x80, Y small = up (the convention of the PSX analogue pads in this layer).
@@ -195,7 +195,7 @@ function [15:0] to_pocket(input [15:0] b, input [15:0] s);
         left  = b[9]  | (x < -STICK_TH);
         right = b[8]  | (x >  STICK_TH);
         //          start  select  R3    L3    R2    L2    R1    L1    Y     X     B      A      dirs
-        to_pocket = {b[12], b[13], 1'b0, 1'b0, b[0], b[2], b[4], b[5], b[1], b[3], b[14], b[15], right, left, down, up};
+        to_pocket = {b[12], b[13], 1'b0, 1'b0, b[0], b[2], b[4], b[5], b[3], b[1], b[14], b[15], right, left, down, up};
     end
 endfunction
 

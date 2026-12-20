@@ -76,7 +76,7 @@ A gives X and B gives Y.
 <img src="doc/analogizer/pad_n64.svg" width="640" alt="Nintendo 64 pad mapping">
 
 Needs the N64 SNAC board and its cable harness, switch position **A**. The D-pad and the stick
-both move. These cores poll two pads. **Not tested yet with real controllers in this core.**
+both move; the C buttons give C-Left → X, C-Up → Y, C-Down → L2, C-Right → R2, and Z gives select (coin). These cores poll two pads. **Not tested yet with real controllers in this core.**
 
 ### Master System pad
 
@@ -138,6 +138,37 @@ core sends CSYNC on the SO pin while it detects the gun.
 
 B1 and B2 are button 1 and button 2 of each player. The keyboard cannot be used together with
 N64 or PlayStation pads: it has its own controller types (0x0C to 0x0F).
+
+## Analogizer 480i / 480p output (NTSC exact timing hack)
+
+Menu option **Analogizer 480i/480p (NTSC 59.94Hz Hack): Off (Native 15kHz), 480i, 480p**. It is intended for
+modern CRT TVs (16:9, HDTV, and above all **YPbPr** inputs) that reject the 15 kHz arcade timing or the
+non-standard 16.32 kHz of the *60Hz (Standard)* option.
+
+What it does when 480i or 480p is selected:
+
+* The PLL is reconfigured to an **exact NTSC** clock: line rate 4.5 MHz / 286 = **15734.2657 Hz**, `clk_sys` 48.335664 MHz
+  (fractional-N word `0x1D21B041`, error below 0.01 ppb).
+* The core vertical counter is shortened (hack, `NTSC_TIMING` in `XSleenaCore_CLK`) to frames of **262 and 263 lines
+  alternating** (VBLANK 22 / 23 lines): 525 lines every two frames, **59.94006 Hz**, with the same 240 visible lines.
+  The game runs about **+4.3 % faster** (the frame rate is 59.94 Hz instead of 57.44 Hz), and the sound is about +0.7 %
+  higher in pitch (same clock ratio as the line rate). The number of FIRQ per frame and the NMI are unchanged.
+  For the faithful timing use *Video Timing: 57.44Hz (Native)* with the output option *Off*.
+* A new output stage (`ntsc_480_out.sv`) generates its own **standard sync** from the core line grid (it does not copy the core sync):
+  * **480i**: 525 lines, two interlaced fields, 6 equalizing + 6 serration + 6 equalizing pulses (SMPTE 170M / BT.470),
+    hsync 4.7 us, equalizing 2.3 us. Both fields show the same 240 lines (240p inside 480i).
+  * **480p**: every core line is output twice (31468.5 Hz), 6 line vertical sync, hsync 2.3 us (bi-level sync).
+  * The 256 pixels fill the 4:3 picture area (**5 clk per pixel in 480p, 10 in 480i**, 26.5 us / 53 us, centered in the
+    active area as in CEA-861) and the porches are black. The picture start is 36 half lines (480i) / 36 lines (480p)
+    after the beginning of the vertical sync, as in the standard modes.
+  * The OSD horizontal / vertical offsets (Pocket Start + D-pad inside the core OSD) move the picture (+-15 core pixels,
+    +-15 core lines).
+* Applies to the Analogizer video types **RGBS, RGsB and YPbPr**. The Y/C and scandoubler types keep their own timing
+  (the exact NTSC clock also makes the Y/C color subcarrier coherent).
+* If you pick a 480 mode the *Video Timing* option is ignored (the NTSC exact set is used).
+
+Not tested on real hardware yet: please report the behaviour of your CRT / HDTV (the sync is generated to the standards,
+but every TV has its own tolerances).
 
 ## What each Pocket control does in the game
 

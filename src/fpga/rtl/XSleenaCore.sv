@@ -103,6 +103,7 @@ module XSleenaCore (
 
 	//hacks interface
 	input wire CPU_turbo_mode,
+	input wire NTSC_TIMING, //1: frames of 262/263 lines (NTSC exact 59.94Hz hack)
 	output wire VSYNC2
 );
 	//Clocking signals
@@ -255,6 +256,7 @@ module XSleenaCore (
 		.clk_12_cen(CLK12_CEN),
 		.RSTn(RSTn_synced[3]),
 		.P1_P2n(_P1_P2n),
+		.NTSC_TIMING(NTSC_TIMING),
 		//clocks
 		//H counter signals
 		.HCLK(HCLK), //HCLK

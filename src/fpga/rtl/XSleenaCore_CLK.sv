@@ -32,6 +32,8 @@ module XSleenaCore_CLK(
   input wire clk_12_cen,//Clock enable signal
   input wire RSTn,
   input wire P1_P2n,
+  //NTSC exact timing hack (59.94Hz): 1 = frames of 262/263 lines (VBLANK 22/23 lines) instead of 272
+  input wire NTSC_TIMING,
 
   //clocks
   //H counter signals
@@ -216,6 +218,26 @@ module XSleenaCore_CLK(
     .cen(ic44_notD) // signal whose edge will trigger the FF
   );
 
+  //*** NTSC EXACT TIMING HACK ***
+  // Original V counter: run 1 = 0x08..0xFF (248 lines) followed by run 2 = 0xE8..0xFF (24 lines): 272 lines, 32 of them VBLANK.
+  // With NTSC_TIMING run 2 is loaded with 0xF2 (14 lines) or 0xF1 (15 lines), alternating every frame:
+  // frames of 262 and 263 lines (VBLANK 22/23 lines), average 262.5 lines = 525 lines per two frames (NTSC 59.94Hz at 15734.27Hz).
+  // The 15 line run starts at an odd count (VI repeats once, inside VBLANK). IMS (FIRQ, bit 3 of the count) still rises once in run 2 (0xF8).
+  logic ic33A_Qn;           //declared here, driven by ic33A below
+  logic ntsc_alt = 1'b0;    //1: this frame has the 15 line run 2 (263 lines)
+  logic [3:0] ic45_D, ic46_D;
+  wire  ntsc_run2 = NTSC_TIMING & ic33A_Qn; //at the end of run 1 (Qn still 1) the counters load the start of run 2
+  assign ic45_D = ntsc_run2 ? (ntsc_alt ? 4'b0001 : 4'b0010) : 4'b1000;
+  assign ic46_D = ntsc_run2 ? 4'b1111 : {{3{ic33A_Qn}},1'b0};
+
+  //ntsc_alt toggles when run 2 starts (Qn falls), about a frame away from the next load
+  logic ic33A_Qn_q = 1'b0;
+  always_ff @(posedge clk) begin
+    ic33A_Qn_q <= ic33A_Qn;
+    if(!RSTn) ntsc_alt <= 1'b0;
+    else if(ic33A_Qn_q & ~ic33A_Qn) ntsc_alt <= ~ntsc_alt;
+  end
+
   //Asynchronous reset counter
   logic [3:0] ic45_Q;
   logic ic45_RCO;
@@ -227,7 +249,7 @@ module XSleenaCore_CLK(
       .Load_bar(ic47_notC),
       .ENT(1'b1), //7
       .ENP(1'b1), //10
-      .D({4'b1000}), //D 6, C 5, B 4, A 3
+      .D(ic45_D), //D 6, C 5, B 4, A 3
       .Cen(ic44_notA),
       .RCO(ic45_RCO), //15
       .Q(ic45_Q) //QD 11, QC 12, QB 13, QA 14
@@ -235,7 +257,6 @@ module XSleenaCore_CLK(
 
   logic [3:0] ic46_Q;
   logic ic46_RCO;
-  logic  ic33A_Qn;
   ttl_74161_sync ic46
   (
       .Clk(clk), //2
@@ -243,7 +264,7 @@ module XSleenaCore_CLK(
       .Load_bar(ic47_notC),
       .ENT(ic45_RCO), //7
       .ENP(ic45_RCO), //10
-      .D({{3{ic33A_Qn}},1'b0}), //D 6, C 5, B 4, A 3
+      .D(ic46_D), //D 6, C 5, B 4, A 3
       .Cen(ic44_notA),
       .RCO(ic46_RCO), //15
       .Q(ic46_Q) //QD 11, QC 12, QB 13, QA 14
@@ -280,9 +301,14 @@ module XSleenaCore_CLK(
   logic ic48_notF;
   assign ic48_notF = ~ic46_Q[0];  
 
+  logic [7:0] V_CNT;
   logic ic15_nandB; //VSYNC
   assign ic15_nandB = ~(ic48_notF & ic33A_Q);
-  assign VSYNC = ic15_nandB;
+  //NTSC_TIMING: the original VSYNC (8 lines, inside the 24 line run 2) does not fit in the shortened run 2.
+  //Use a 3 line VSYNC (active low like ic15_nandB) at counts 0xF5..0xF7 of run 2.
+  logic ntsc_vsync_n;
+  assign ntsc_vsync_n = ~(~ic33A_Qn & (V_CNT[7:3] == 5'b11110) & (V_CNT[2:0] >= 3'd5)); //ic33A_Qn = 0 during run 2
+  assign VSYNC = NTSC_TIMING ? ntsc_vsync_n : ic15_nandB;
 
   logic [7:0] DVPOS_raw;                  //Fix for Cabinet P2
   assign DVPOS_raw = DVPOS ^ {8{P1_P2n}}; //Fix for Cabinet P2
@@ -323,7 +349,7 @@ module XSleenaCore_CLK(
       vcnt_reset <= 1'b1; 
     end
     //else if(DVPOS_r == 8'hFF && DVPOS == 8'hE8) begin   //Fix for Cabinet P2
-    else if(DVPOS_r == 8'hFF && DVPOS_raw == 8'hE8) begin //Fix for Cabinet P2
+    else if(DVPOS_r == 8'hFF && ((!NTSC_TIMING && DVPOS_raw == 8'hE8) || (NTSC_TIMING && (DVPOS_raw == 8'hF2 || DVPOS_raw == 8'hF1)))) begin //Fix for Cabinet P2, NTSC run 2 starts at F2/F1
       vcnt_reset <= 1'b0;
     end
     else begin
@@ -414,8 +440,6 @@ module XSleenaCore_CLK(
   
   // *** HACK reverse this change ***
   //assign VBLKn = ic48_notE; hack, setting VLBKn as VBLKn2_r;
-
-  logic [7:0] V_CNT;
 
   assign V_CNT = {ic46_Q,ic45_Q};
 
