@@ -51,7 +51,7 @@ package xain_pkg;
     typedef enum bit[1:0] {
         VIDEO_57HZ = 2'd0,
         VIDEO_60HZ = 2'd1,
-        NO_VIDEO1 = 2'd2,
+        VIDEO_NTSC = 2'd2, //NTSC exact: 15734.27Hz line rate, 262/263 line frames (59.94Hz), for 480i/480p output
         NO_VIDEO2 = 2'd3
     } video_timing_t;
 endpackage

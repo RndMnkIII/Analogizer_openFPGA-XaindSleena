@@ -112,6 +112,10 @@ module openFPGA_Pocket_Analogizer #(parameter MASTER_CLK_FREQ=50_000_000, parame
 	//Video SVGA Scandoubler interface
 	input  wire ce_pix,
 	input  wire scandoubler, //logic for disable/enable the scandoubler
+	//480i / 480p NTSC output stage (Xain'd Sleena ntsc-480 branch): 0 = native 15kHz, 1 = 480i, 2 = 480p. Affects video types 0 (RGBS), 1 (RGsB) and 2 (YPbPr)
+	input  wire [1:0] ntsc_out_mode,
+	input  wire signed [4:0] hoffset, //picture position, core pixels (>0 = left)
+	input  wire signed [4:0] voffset, //picture position, core lines  (>0 = up)
 	//SNAC interface
     output wire [15:0] p1_btn_state,
 	output wire [31:0] p1_joy_state,
@@ -329,6 +333,36 @@ always @(posedge i_clk) begin
 end
 //---------------------------------------------------------------------------
 
+//---------------------------------------------------------------------
+// 480i / 480p output stage (NTSC exact timing, standard sync, centered picture)
+//---------------------------------------------------------------------
+wire        n480_en = (ntsc_out_mode != 2'd0);
+wire [7:0]  n480_r, n480_g, n480_b;
+wire        n480_cs_n, n480_de;
+
+ntsc_480_out n480
+(
+	.clk(i_clk),
+	.rst(i_rst_core),
+	.mode_480p(ntsc_out_mode == 2'd2),
+	.ce_pix(CE),
+	.r_in(R_fix), .g_in(G_fix), .b_in(B_fix),
+	.hblank_in(HBL),
+	.vblank_in(VBL),
+	.hoffset(hoffset),
+	.voffset(voffset),
+	.r_out(n480_r), .g_out(n480_g), .b_out(n480_b),
+	.csync_n(n480_cs_n),
+	.de_out(n480_de)
+);
+
+// video source for the RGBS / RGsB / YPbPr types: core native (15kHz) or 480i/480p stage
+wire [7:0] R_vo  = n480_en ? n480_r    : (R_fix & {8{ANALOGIZER_DE}});
+wire [7:0] G_vo  = n480_en ? n480_g    : (G_fix & {8{ANALOGIZER_DE}});
+wire [7:0] B_vo  = n480_en ? n480_b    : (B_fix & {8{ANALOGIZER_DE}});
+wire       CS_vo = n480_en ? n480_cs_n : ANALOGIZER_CSYNC;
+wire       DE_vo = n480_en ? n480_de   : ANALOGIZER_DE;
+
 	//Choose type of analog video type of signal
 	reg [5:0] Rout, Gout, Bout ;
 	reg HsyncOut, VsyncOut, BLANKnOut ;
@@ -341,12 +375,12 @@ end
 	always @(*) begin
 		case(analogizer_video_type)
 			4'h0: begin //RGBS
-				Rout = R_fix[7:2]&{6{ANALOGIZER_DE}};
-				Gout = G_fix[7:2]&{6{ANALOGIZER_DE}};
-				Bout = B_fix[7:2]&{6{ANALOGIZER_DE}};
-				HsyncOut = ANALOGIZER_CSYNC;
+				Rout = R_vo[7:2];
+				Gout = G_vo[7:2];
+				Bout = B_vo[7:2];
+				HsyncOut = CS_vo;
 				VsyncOut = 1'b1;
-				BLANKnOut = ANALOGIZER_DE;
+				BLANKnOut = DE_vo;
 			end
 			4'h3, 4'h4: begin// Y/C Modes works for Analogizer R1, R2 Adapters
 				Rout = yc_o[23:18];
@@ -357,12 +391,12 @@ end
 				BLANKnOut = 1'b1;
 			end
 			4'h1: begin //RGsB
-				Rout = R_fix[7:2]&{6{ANALOGIZER_DE}};
-				Gout = G_fix[7:2]&{6{ANALOGIZER_DE}};
-				Bout = B_fix[7:2]&{6{ANALOGIZER_DE}};
+				Rout = R_vo[7:2];
+				Gout = G_vo[7:2];
+				Bout = B_vo[7:2];
 				HsyncOut = 1'b1;
-				VsyncOut = ANALOGIZER_CSYNC; //to DAC SYNC pin, SWITCH SOG ON
-				BLANKnOut = ANALOGIZER_DE;
+				VsyncOut = CS_vo; //to DAC SYNC pin, SWITCH SOG ON
+				BLANKnOut = DE_vo;
 			end
 			4'h2: begin //YPbPr
 				Rout = PrOut[7:2];
@@ -396,9 +430,9 @@ end
 	(
 		.clk(video_clk),
 		.ypbpr_en(1'b1),
-		.csync(ANALOGIZER_CSYNC),
-		.de(ANALOGIZER_DE),
-		.din({R_fix[7:0],G_fix[7:0],B_fix[7:0]}), //24 bits input
+		.csync(CS_vo),
+		.de(DE_vo),
+		.din({R_vo,G_vo,B_vo}), //24 bits input (black outside the picture window)
 		.dout({PrOut,Yout,PbOut}), //24 bits output
 		.csync_o(YPbPr_sync),
 		.de_o(YPbPr_blank)

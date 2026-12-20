@@ -7,8 +7,8 @@
             "description": "Xain'd Sleena Technos Core with Analogizer support",
             "author": "RndMnkIII",
             "url": "https://github.com/RndMnkIII/Analogizer_openFPGA-XaindSleena",
-            "version": "0.1.9",
-            "date_release": "2026-09-06"
+            "version": "0.2.0",
+            "date_release": "2026-12-20"
         },
         "framework": {
             "target_product": "Analogue Pocket",

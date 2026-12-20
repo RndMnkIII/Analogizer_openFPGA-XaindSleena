@@ -274,6 +274,7 @@ module xain_top (
 		.credits(credits),
 		//HACKS
 		.CPU_turbo_mode(MODSW[1]),
+		.NTSC_TIMING(MODSW[3] | MODSW[4]), //Pocket menu: Analogizer output 480i/480p -> NTSC exact timing
 		.VSYNC2(VSYNC2)
 	);
 

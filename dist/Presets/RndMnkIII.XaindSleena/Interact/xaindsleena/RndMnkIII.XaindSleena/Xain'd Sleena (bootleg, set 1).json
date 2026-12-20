@@ -74,6 +74,31 @@
                 ]
             },     
             {
+                "name": "Analogizer 480i/480p (NTSC 59.94Hz Hack)",
+                "port": "MODSW",
+                "id": 5,
+                "type": "list",
+                "enabled": true,
+                "persist": true,
+                "address": "0xF2000000",
+                "defaultval": 0,
+                "mask": "0xFFFFFFE7",
+                "options": [
+                    {
+                        "name": "Off (Native 15kHz)",
+                        "value": "0x0"
+                    },
+                    {
+                        "name": "480i",
+                        "value": "0x8"
+                    },
+                    {
+                        "name": "480p",
+                        "value": "0x10"
+                    }
+                ]
+            },
+            {
                 "name": "DIP",
                 "id": 1000,
                 "type": "number_u32",

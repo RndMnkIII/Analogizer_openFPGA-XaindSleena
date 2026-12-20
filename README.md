@@ -152,6 +152,7 @@ Using another type of Y/C adapter not tested to be used with Analogizer will not
 ## Relevant Pocket menu options: 
 * __Enable Analogizer: Off, On__: if you don't enable this option all functionality related to Analogizer will be disabled.
 * __Video Settings > Video Timing: 57.44Hz (Native), 60.0Hz (Standard)__: alternates between the default native video mode (intended for CRT displays) or a more convenient 60Hz mode (intended for modern displays that don't play well with odd video timings)
+* __Analogizer 480i/480p (NTSC 59.94Hz Hack): Off (Native 15kHz), 480i, 480p__: switches the PLL to the exact NTSC clock (15734.27 Hz line rate, 59.94 Hz frame rate, game speed +4.3%) and outputs standard 480i or 480p sync with a centered picture through the Analogizer (RGBS / RGsB / YPbPr), for modern CRT / HDTV TVs. See [Analogizer.md](Analogizer.md).
 * __HACKS > CPU Turbo: 1.0x, 2.0x__: This tweak allows you to double the speed of the primary and secondary CPU, which results in more fluid movement in general but has some side effects, although it allows you to play the game until the end. Turn it on or off as you like during the game.
 
 ## ROM files:

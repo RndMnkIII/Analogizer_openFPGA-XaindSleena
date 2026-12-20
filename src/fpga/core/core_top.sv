@@ -777,16 +777,37 @@ module core_top
         'h2, 'h1 // start fractional PLL reconfigure 
     };
 
+    // NTSC exact (hack): line rate 4.5MHz/286 = 15734.2657Hz -> pixel clock 384 x fH = 6.041958MHz.
+    //   clk_sys = 8 x pixel clock = 48.335664MHz, clk_ram = 96.671329MHz, clk_vid = 12.083916MHz
+    //   VCO = 14 x clk_sys = 676.6993MHz = 74.25MHz x (9 + 0x1D21B041 / 2^32). Same C counters as the 57Hz mode (7/14/56/56).
+    //   error < 0.01 ppb. With 262/263 line frames (see NTSC_TIMING in XSleenaCore_CLK) the frame rate is 59.94006Hz.
+    wire [31:0] PLL_NTSC[PLL_PARAM_COUNT * 2] = '{
+        'h0, 'h0, // set waitrequest mode
+        'h4, 'h20504, // M COUNTER
+        'h3, 'h10000, // N COUNTER
+        'h5, 'h20403, // C COUNTER
+        'h5, 'h40707, // C COUNTER
+        'h5, 'h81C1C, // C COUNTER
+        'h5, 'hC1C1C, // C COUNTER
+        'h9, 'h3, //CHARGE PUMP
+        'h8, 'h8, // BANDWIDTH
+        'h7, 'h1D21B041, //M COUNTER FRACTION
+        'h2, 'h1 // start fractional PLL reconfigure 
+    };
+
     video_timing_t video_timing_lat = VIDEO_57HZ;
     video_timing_t video_timing;
-    assign video_timing = video_timing_t'(vid_mode_s);
+    assign video_timing = video_timing_t'(vid_mode_s); //2 bits: 0 = 57.44Hz, 1 = 60Hz, 2 = NTSC exact
 
     reg reconfig_pause = 0;
-    logic vid_mode;
-    wire  vid_mode_s;
+    logic [1:0] vid_mode;
+    wire  [1:0] vid_mode_s;
+
+    //Analogizer output mode (Pocket menu): 0 = native 15kHz, 1 = 480i, 2 = 480p. Any 480i/480p mode forces the NTSC exact timing.
+    wire [1:0] ntsc_out_mode = mod_sw0[4:3];
 
     always @(posedge clk_74a) begin
-        vid_mode <= mod_sw0[2];
+        vid_mode <= (mod_sw0[4:3] != 2'd0) ? 2'd2 : {1'b0, mod_sw0[2]};
     end
 
     always @(posedge clk_74a) begin
@@ -806,6 +827,10 @@ module core_top
                     VIDEO_60HZ: begin
                         cfg_address <= PLL_60HZ[param_idx * 2 + 0][5:0];
                         cfg_data    <= PLL_60HZ[param_idx * 2 + 1];
+                    end
+                    VIDEO_NTSC: begin
+                        cfg_address <= PLL_NTSC[param_idx * 2 + 0][5:0];
+                        cfg_data    <= PLL_NTSC[param_idx * 2 + 1];
                     end
                     default: begin
                         cfg_address <= PLL_57HZ[param_idx * 2 + 0][5:0];
@@ -844,7 +869,7 @@ module core_top
     synch_3 sync_reconfpause(reconfig_pause, reconfig_pause_s, clk_sys);
 
     //Synchronize vid_mode into clk_74a domain before usage
-    synch_3 #(.WIDTH(1)) sync_vid_mode(vid_mode, vid_mode_s, clk_74a);
+    synch_3 #(.WIDTH(2)) sync_vid_mode(vid_mode, vid_mode_s, clk_74a);
 
 
     //===================================================
@@ -1181,6 +1206,12 @@ xain_top #(.DBG_VIDEO(0)) xs_top(
     parameter NTSC_REF = 3.579545;   
     parameter PAL_REF = 4.43361875;
 
+    // NTSC exact mode: clk_sys = 3072 x fH, fsc = 227.5 x fH -> fsc/clk_sys = 455/6144 (exact), phase inc = 2^40 x 455/6144
+    parameter CLK_VIDEO_NTSC3 = 48.335664;
+    localparam [39:0] NTSC_PHASE_INC3 = 40'd81425421653;
+    localparam [6:0] COLORBURST_START3 = (3.7 * (CLK_VIDEO_NTSC3/NTSC_REF));
+    localparam [9:0] COLORBURST_NTSC_END3 = (9 * (CLK_VIDEO_NTSC3/NTSC_REF)) + COLORBURST_START3;
+
     // Parameters to be modifed
     parameter CLK_VIDEO_NTSC = 48.0; // Must be filled E.g XX.X Hz - CLK_VIDEO
     parameter CLK_VIDEO_PAL  = 48.0; // Must be filled E.g XX.X Hz - CLK_VIDEO
@@ -1208,6 +1239,10 @@ xain_top #(.DBG_VIDEO(0)) xs_top(
         VIDEO_57HZ: begin
             CHROMA_PHASE_INC <= PALFLAG ? PAL_PHASE_INC1 : NTSC_PHASE_INC1; 
             COLORBURST_RANGE <= {COLORBURST_START1, COLORBURST_NTSC_END1, COLORBURST_PAL_END1};
+        end
+        VIDEO_NTSC: begin
+            CHROMA_PHASE_INC <= NTSC_PHASE_INC3; //PAL makes no sense at 59.94Hz
+            COLORBURST_RANGE <= {COLORBURST_START3, COLORBURST_NTSC_END3, COLORBURST_NTSC_END3};
         end
         default: begin
             CHROMA_PHASE_INC <= PALFLAG ? PAL_PHASE_INC2 : NTSC_PHASE_INC2; 
@@ -1290,7 +1325,7 @@ xain_top #(.DBG_VIDEO(0)) xs_top(
        .analogizer_video_type(analogizer_video_type),
        .snac_game_cont_type(snac_game_cont_type),
        .snac_cont_assignment(snac_cont_assignment),
-       .vid_mode_in(vid_mode),
+       .vid_mode_in(vid_mode[0]),
        .osd_pause_out (pause_req)
    );
 
@@ -1341,6 +1376,10 @@ xain_top #(.DBG_VIDEO(0)) xs_top(
         //Video SVGA Scandoubler interface
         .ce_pix(ce_pixel_core),
         .scandoubler(1'b1), //logic for disable/enable the scandoubler
+        //480i/480p NTSC output (0 = native 15kHz, 1 = 480i, 2 = 480p) + picture position
+        .ntsc_out_mode(ntsc_out_mode),
+        .hoffset(hoffset),
+        .voffset(voffset),
         //SNAC interface
         .p1_btn_state(p1_btn_CK),
         .p1_joy_state(p1_joy_CK),
