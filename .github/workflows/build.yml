@@ -53,6 +53,9 @@ jobs:
             exit 1
           fi
 
+      - name: Comprobar que el proyecto Quartus no referencia ficheros fuera de git
+        run: python3 tools/check_project_files.py
+
       - name: Liberar espacio en disco (la imagen de Quartus ocupa unos 6 GB)
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL

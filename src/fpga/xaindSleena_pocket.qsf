@@ -861,20 +861,6 @@ set_global_assignment -name QIP_FILE core/mf_pllbase.qip
 set_global_assignment -name SIP_FILE core/mf_pllbase.sip
 set_global_assignment -name QIP_FILE pll_cfg.qip
 set_global_assignment -name SIP_FILE pll_cfg.sip
-set_global_assignment -name SDC_FILE new_xain.sdc
 set_global_assignment -name SIGNALTAP_FILE core/xaind_sdram1.stp
-set_global_assignment -name SIGNALTAP_FILE output_files/xain_cpuA.stp
-set_global_assignment -name SIGNALTAP_FILE xain_master_reset.stp
-set_global_assignment -name SIGNALTAP_FILE xain_cpuA.stp
-set_global_assignment -name VERILOG_FILE altera_mf.v
-set_global_assignment -name SIGNALTAP_FILE xain_reset_seq01.stp
-set_global_assignment -name SIGNALTAP_FILE check_reset_cpu.stp
-set_global_assignment -name SIGNALTAP_FILE reset_main_cpu.stp
-set_global_assignment -name SIGNALTAP_FILE check_cpu_bad_state01.stp
-set_global_assignment -name SIGNALTAP_FILE xs_video_signals.stp
-set_global_assignment -name SIGNALTAP_FILE fix_pocket_first_video_line.stp
-set_global_assignment -name SIGNALTAP_FILE SYNC_VIDEO_FRAME.stp
-set_global_assignment -name SIGNALTAP_FILE all_pocket_yc_video_out.stp
-set_global_assignment -name SIGNALTAP_FILE hsync_vsync_debug.stp
 set_global_assignment -name SIGNALTAP_FILE mcu_basic.stp
 set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top1
