@@ -156,7 +156,7 @@ Using another type of Y/C adapter not tested to be used with Analogizer will not
 * __HACKS > CPU Turbo: 1.0x, 2.0x__: This tweak allows you to double the speed of the primary and secondary CPU, which results in more fluid movement in general but has some side effects, although it allows you to play the game until the end. Turn it on or off as you like during the game.
 
 ## Build and release (GitHub Actions)
-The workflow `.github/workflows/build.yml` compiles the bitstream with Quartus Prime Lite 25.1std (Cyclone V only), converts it to `xain.rbf_r` (`tools/reverse_bits.py`) and packages the core as `RndMnkIII.XaindSleena_<version>_<date>.zip` (folders `Assets`, `Cores`, `Platforms`, `Presets`, ready to unzip in the root of the Pocket SD card).
+The workflow `.github/workflows/build.yml` compiles the bitstream with Quartus Prime Lite 21.1 (Docker image `raetro/quartus:21.1`, the same one used by other openFPGA cores), converts it to `xain.rbf_r` (`tools/reverse_bits.py`) and packages the core as `RndMnkIII.XaindSleena_<version>_<date>.zip` (folders `Assets`, `Cores`, `Platforms`, `Presets`, ready to unzip in the root of the Pocket SD card).
 
 * Every push builds the core and uploads the package (and the bitstream, fit/timing reports and log) as workflow artifacts. It can also be launched by hand from the *Actions* tab (*Run workflow*).
 * A **release** is created when a tag `vX.Y.Z` is pushed. The tag must match the `version` of `dist/Cores/RndMnkIII.XaindSleena/core.json`, otherwise the workflow fails.

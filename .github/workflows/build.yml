@@ -1,6 +1,6 @@
 name: Build core
 
-# - push / pull request / manual : compila el bitstream y empaqueta el core (artifact descargable)
+# - push / manual                : compila el bitstream y empaqueta el core (artifact descargable)
 # - tag vX.Y.Z                   : ademas publica un GitHub Release con el .zip listo para la SD de la Pocket
 #
 # Release: python3 tools/bump_version.py patch   (sube version + fecha en core.json)
@@ -27,20 +27,15 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
-  # Quartus Prime Lite 25.1std (la version con la que se compila el proyecto: LAST_QUARTUS_VERSION del .qsf)
-  QUARTUS_VERSION: "25.1std.0.1129"
-  QUARTUS_DIR: /opt/intelFPGA_lite/25.1std
-  # Intel/Altera publica los instaladores en uno de estos dos servidores; se prueban en orden
-  QUARTUS_BASE_URLS: >-
-    https://downloads.intel.com/akdlm/software/acdsinst/25.1std/1129/ib_installers
-    https://download.altera.com/akdlm/software/acdsinst/25.1std/1129/ib_installers
+  # Misma imagen que usan openfpga-SMS y openfpga-GBA. Los IP del proyecto son 18.1 y mf_pllbase es 21.1 (Cyclone V 5CEBA4F23C8)
+  QUARTUS_IMAGE: raetro/quartus:21.1
   QPROJECT: xaindSleena_pocket
   CORE_DIR: dist/Cores/RndMnkIII.XaindSleena
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 150
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
     outputs:
       version: ${{ steps.meta.outputs.version }}
       zip: ${{ steps.pack.outputs.zip }}
@@ -58,55 +53,20 @@ jobs:
             exit 1
           fi
 
-      - name: Liberar espacio en disco
+      - name: Liberar espacio en disco (la imagen de Quartus ocupa unos 6 GB)
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force
           df -h /
 
-      - name: Dependencias del sistema para Quartus
+      - name: Compilar con Quartus (Docker)
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libtinfo5 libncurses5 libpng16-16 libfreetype6 libsm6 libxrender1 libxext6 libxft2 \
-            libxtst6 libxi6 libxrandr2 libxcursor1 libfontconfig1 libglib2.0-0 libx11-6 locales xz-utils curl
-          sudo locale-gen en_US.UTF-8
-
-      - name: Cache de Quartus
-        id: qcache
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.QUARTUS_DIR }}
-          key: quartus-lite-${{ env.QUARTUS_VERSION }}-cyclonev-ubuntu22
-
-      - name: Instalar Quartus Lite (solo Cyclone V)
-        if: steps.qcache.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/qinst" && cd "$HOME/qinst"
-          for f in "QuartusLiteSetup-${QUARTUS_VERSION}-linux.run" "cyclonev-${QUARTUS_VERSION}.qdz"; do
-            ok=0
-            for base in $QUARTUS_BASE_URLS; do
-              if curl -fL --retry 3 --retry-delay 10 -o "$f" "$base/$f"; then ok=1; break; fi
-              echo "::warning::No se pudo descargar $f desde $base"
-            done
-            [ "$ok" = 1 ] || { echo "::error::No se pudo descargar $f de ningun servidor (revisa QUARTUS_BASE_URLS)"; exit 1; }
-          done
-          chmod +x QuartusLiteSetup-*.run
-          sudo mkdir -p "$QUARTUS_DIR" && sudo chown -R "$USER" "$(dirname "$QUARTUS_DIR")"
-          ./QuartusLiteSetup-${QUARTUS_VERSION}-linux.run --mode unattended --unattendedmodeui none \
-            --installdir "$QUARTUS_DIR" --accept_eula 1
-          rm -rf "$HOME/qinst"
-          ls "$QUARTUS_DIR"
-
-      - name: Compilar (quartus_sh --flow compile)
-        working-directory: src/fpga
-        env:
-          LC_ALL: en_US.UTF-8
-        run: |
-          export PATH="$QUARTUS_DIR/quartus/bin:$PATH"
-          quartus_sh --version
-          quartus_sh --flow compile "$QPROJECT" 2>&1 | tee compile.log
-          test -s "output_files/${QPROJECT}.rbf"
+          docker pull "$QUARTUS_IMAGE"
+          docker run --rm -v "$PWD":/build -w /build/src/fpga "$QUARTUS_IMAGE" quartus_sh --version
+          docker run --rm -v "$PWD":/build -w /build/src/fpga "$QUARTUS_IMAGE" \
+            quartus_sh --flow compile "$QPROJECT" 2>&1 | tee src/fpga/compile.log
+          sudo chown -R "$(id -u):$(id -g)" src/fpga
+          test -s "src/fpga/output_files/${QPROJECT}.rbf"
 
       - name: Resumen de temporizacion
         if: always()
@@ -160,7 +120,7 @@ jobs:
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
