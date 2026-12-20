@@ -155,6 +155,19 @@ Using another type of Y/C adapter not tested to be used with Analogizer will not
 * __Analogizer 480i/480p (NTSC 59.94Hz Hack): Off (Native 15kHz), 480i, 480p__: switches the PLL to the exact NTSC clock (15734.27 Hz line rate, 59.94 Hz frame rate, game speed +4.3%) and outputs standard 480i or 480p sync with a centered picture through the Analogizer (RGBS / RGsB / YPbPr), for modern CRT / HDTV TVs. See [Analogizer.md](Analogizer.md).
 * __HACKS > CPU Turbo: 1.0x, 2.0x__: This tweak allows you to double the speed of the primary and secondary CPU, which results in more fluid movement in general but has some side effects, although it allows you to play the game until the end. Turn it on or off as you like during the game.
 
+## Build and release (GitHub Actions)
+The workflow `.github/workflows/build.yml` compiles the bitstream with Quartus Prime Lite 25.1std (Cyclone V only), converts it to `xain.rbf_r` (`tools/reverse_bits.py`) and packages the core as `RndMnkIII.XaindSleena_<version>_<date>.zip` (folders `Assets`, `Cores`, `Platforms`, `Presets`, ready to unzip in the root of the Pocket SD card).
+
+* Every push builds the core and uploads the package (and the bitstream, fit/timing reports and log) as workflow artifacts. It can also be launched by hand from the *Actions* tab (*Run workflow*).
+* A **release** is created when a tag `vX.Y.Z` is pushed. The tag must match the `version` of `dist/Cores/RndMnkIII.XaindSleena/core.json`, otherwise the workflow fails.
+
+To make a new release:
+```
+python3 tools/bump_version.py patch      # or minor / major / X.Y.Z : updates version and date_release in core.json
+git commit -am "Release X.Y.Z" && git push
+git tag vX.Y.Z && git push origin vX.Y.Z
+```
+
 ## ROM files:
 You are not allowed to distribute and/or copy any rom contents related to this game using the core distribution files. You must be a legit propietary
 of the hardware to use the ROM contents with this recreation. Use MRAtool (check tools/mra-tool folder and the associated .mra files) to create the required rom files and place inside of `/Assets/xainsleena/common` folder:

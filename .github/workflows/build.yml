@@ -1,0 +1,183 @@
+name: Build core
+
+# - push / pull request / manual : compila el bitstream y empaqueta el core (artifact descargable)
+# - tag vX.Y.Z                   : ademas publica un GitHub Release con el .zip listo para la SD de la Pocket
+#
+# Release: python3 tools/bump_version.py patch   (sube version + fecha en core.json)
+#          git commit -am "Release X.Y.Z" && git push
+#          git tag vX.Y.Z && git push origin vX.Y.Z
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+    paths-ignore:
+      - "**.md"
+      - "doc/**"
+      - "simu/**"
+      - ".github/FUNDING.yml"
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash   # -eo pipefail: un fallo de quartus_sh no queda oculto por "| tee"
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  # Quartus Prime Lite 25.1std (la version con la que se compila el proyecto: LAST_QUARTUS_VERSION del .qsf)
+  QUARTUS_VERSION: "25.1std.0.1129"
+  QUARTUS_DIR: /opt/intelFPGA_lite/25.1std
+  # Intel/Altera publica los instaladores en uno de estos dos servidores; se prueban en orden
+  QUARTUS_BASE_URLS: >-
+    https://downloads.intel.com/akdlm/software/acdsinst/25.1std/1129/ib_installers
+    https://download.altera.com/akdlm/software/acdsinst/25.1std/1129/ib_installers
+  QPROJECT: xaindSleena_pocket
+  CORE_DIR: dist/Cores/RndMnkIII.XaindSleena
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      zip: ${{ steps.pack.outputs.zip }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version del core
+        id: meta
+        run: |
+          version=$(python3 -c "import json;print(json.load(open('${CORE_DIR}/core.json'))['core']['metadata']['version'])")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version del core: $version"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF_NAME#v}" != "$version" ]]; then
+            echo "::error title=Version distinta::El tag ${GITHUB_REF_NAME} no coincide con la version de core.json ($version). Usa tools/bump_version.py y vuelve a crear el tag."
+            exit 1
+          fi
+
+      - name: Liberar espacio en disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Dependencias del sistema para Quartus
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libtinfo5 libncurses5 libpng16-16 libfreetype6 libsm6 libxrender1 libxext6 libxft2 \
+            libxtst6 libxi6 libxrandr2 libxcursor1 libfontconfig1 libglib2.0-0 libx11-6 locales xz-utils curl
+          sudo locale-gen en_US.UTF-8
+
+      - name: Cache de Quartus
+        id: qcache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.QUARTUS_DIR }}
+          key: quartus-lite-${{ env.QUARTUS_VERSION }}-cyclonev-ubuntu22
+
+      - name: Instalar Quartus Lite (solo Cyclone V)
+        if: steps.qcache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/qinst" && cd "$HOME/qinst"
+          for f in "QuartusLiteSetup-${QUARTUS_VERSION}-linux.run" "cyclonev-${QUARTUS_VERSION}.qdz"; do
+            ok=0
+            for base in $QUARTUS_BASE_URLS; do
+              if curl -fL --retry 3 --retry-delay 10 -o "$f" "$base/$f"; then ok=1; break; fi
+              echo "::warning::No se pudo descargar $f desde $base"
+            done
+            [ "$ok" = 1 ] || { echo "::error::No se pudo descargar $f de ningun servidor (revisa QUARTUS_BASE_URLS)"; exit 1; }
+          done
+          chmod +x QuartusLiteSetup-*.run
+          sudo mkdir -p "$QUARTUS_DIR" && sudo chown -R "$USER" "$(dirname "$QUARTUS_DIR")"
+          ./QuartusLiteSetup-${QUARTUS_VERSION}-linux.run --mode unattended --unattendedmodeui none \
+            --installdir "$QUARTUS_DIR" --accept_eula 1
+          rm -rf "$HOME/qinst"
+          ls "$QUARTUS_DIR"
+
+      - name: Compilar (quartus_sh --flow compile)
+        working-directory: src/fpga
+        env:
+          LC_ALL: en_US.UTF-8
+        run: |
+          export PATH="$QUARTUS_DIR/quartus/bin:$PATH"
+          quartus_sh --version
+          quartus_sh --flow compile "$QPROJECT" 2>&1 | tee compile.log
+          test -s "output_files/${QPROJECT}.rbf"
+
+      - name: Resumen de temporizacion
+        if: always()
+        working-directory: src/fpga
+        run: |
+          f="output_files/${QPROJECT}.sta.summary"
+          [ -f "$f" ] || { echo "No hay informe de temporizacion"; exit 0; }
+          { echo '### Timing (Quartus STA)'; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if grep -E "Slack : -" "$f" >/dev/null; then
+            echo "::warning title=Timing::Hay slack negativo en el informe de temporizacion (ver el resumen del job)"
+          fi
+          grep -E "Logic utilization|Total registers|Total block memory bits|Total PLLs" "output_files/${QPROJECT}.fit.summary" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+
+      - name: Generar xain.rbf_r y empaquetar
+        id: pack
+        run: |
+          set -euo pipefail
+          version="${{ steps.meta.outputs.version }}"
+          rm -rf package && mkdir package
+          cp -r dist/Assets dist/Cores dist/Platforms dist/Presets package/
+          python3 tools/reverse_bits.py "src/fpga/output_files/${QPROJECT}.rbf" "package/Cores/RndMnkIII.XaindSleena/xain.rbf_r"
+          # la fecha del release es la de la compilacion
+          python3 tools/bump_version.py --date-only --file package/Cores/RndMnkIII.XaindSleena/core.json
+          date_tag=$(date -u +%Y%m%d)
+          zip_name="RndMnkIII.XaindSleena_${version}_${date_tag}.zip"
+          (cd package && zip -qr "../${zip_name}" .)
+          unzip -l "$zip_name" | tail -n 25
+          echo "zip=${zip_name}" >> "$GITHUB_OUTPUT"
+
+      - name: Subir core empaquetado
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-${{ steps.meta.outputs.version }}-${{ github.run_number }}
+          path: ${{ steps.pack.outputs.zip }}
+          if-no-files-found: error
+
+      - name: Subir bitstream e informes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quartus-output-${{ github.run_number }}
+          path: |
+            src/fpga/output_files/*.rbf
+            src/fpga/output_files/*.rpt
+            src/fpga/output_files/*.summary
+            src/fpga/output_files/*.sof
+            src/fpga/compile.log
+          if-no-files-found: warn
+          retention-days: 14
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-${{ needs.build.outputs.version }}-${{ github.run_number }}
+          path: release
+
+      - name: Crear el GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          zip="release/${{ needs.build.outputs.zip }}"
+          test -f "$zip"
+          gh release create "$GITHUB_REF_NAME" "$zip" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Xain'd Sleena ${GITHUB_REF_NAME}" \
+            --generate-notes \
+            --notes "Descomprime el .zip en la raiz de la SD de la Analogue Pocket (carpetas Assets, Cores, Platforms, Presets). Los ficheros de ROM se generan con los .mra (ver README)."
