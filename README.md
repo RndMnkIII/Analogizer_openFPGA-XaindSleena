@@ -7,6 +7,7 @@
                    Added PS/2 keyboard support for P1/P2 players following MAME conventions. You can mix also with NES/SNES/DB15 game controls.
                    Fixed coin behaviour, now when a coin key press is detected a coin pulse of configurable duration is used instead.
 * [0.1.8 06/09/26] Fixed VBLANK generation in Cocktail cabinet mode for Player 2.
+* [0.2.1 20/12/26] For YPbPr (component video) CRT TV user improve a lot the compatibility allowing to output compliant NTSC 480i/480p YpbPr video for TV.
 
 ![Xaind Sleena](/doc/PORTADA.jpg)
 
